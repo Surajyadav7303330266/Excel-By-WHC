@@ -1,0 +1,39 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+  }
+  th{
+    background-color: grey;
+    text-align: center;
+    text-transform: ;
+    margin-top: 50px;
+  }
+  #toolbar {
+    background: #f3f3f3;
+    padding: 10px;
+    border-bottom: 1px solid #ccc;
+    position: fixed; 
+    width:100%;
+  }
+  #toolbar button, #toolbar select {
+    margin-right: 5px;
+    height:50px;
+  }
+  #spreadsheet {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  #spreadsheet th, #spreadsheet td {
+    border: 1px solid #ccc;
+    min-width: 80px;
+    height: 25px;
+    text-align: left;
+    padding: 5px;
+  }
+  #spreadsheet td[contenteditable="true"]:focus {
+    outline: 2px solid #4a90e2;
+  }
+  .bold { font-weight: bold; }
+  .italic { font-style: italic; }
+  .underline { text-decoration: underline; }

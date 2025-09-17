@@ -1,0 +1,427 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Excel-like Webpage</title>
+  <link rel="stylesheet" type="text/css" href="fontawesome/css/all.css"/>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+    }
+    th {
+      background-color: grey;
+      text-align: center;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+    td:first-child, th:first-child {
+      position: sticky;
+      left: 0;
+      background-color: #ddd;
+      z-index: 2;
+    }
+    #toolbar {
+      background: #f3f3f3;
+      padding: 10px;
+      border-bottom: 1px solid #ccc;
+      position: fixed;
+      z-index: 3;
+      bottom: 0px;
+      width: 100%;
+    }
+    #toolbar button, #toolbar select {
+      margin-right: 5px;
+      height: 30px;
+    }
+    #spreadsheet {
+      width: 100%;
+      border-collapse: collapse;
+      margin-bottom: 55px;
+    }
+    #spreadsheet th, #spreadsheet td {
+      border: 1px solid #ccc;
+      min-width: 80px;
+      height: 25px;
+      text-align: left;
+      padding: 5px;
+    }
+    #spreadsheet td[contenteditable="true"]:focus {
+      outline: 2px solid #4a90e2;
+    }
+    .bold { font-weight: bold; }
+    .italic { font-style: italic; }
+    .underline { text-decoration: underline; }
+
+    .selected{
+      outline: 2px solid #4a90e2;
+      background-color: #d0e7ff ! important;
+    }
+    input[type="color"]{
+      border: none;
+      cursor: pointer;
+      height: 35px;
+      width: 50px;
+      border-radius: 20px solid black;
+    }
+  </style>
+</head>
+<body>
+ 
+  <div id="toolbar">
+    <button onclick="formatCell('bold')" title="Bold"><i class ="fa fa-bold"></i></button>
+    <button onclick="formatCell('italic')" title="Italic"><i class ="fa fa-italic"></i></button>
+    <select onchange="changeDecoration(this.value)" title="Underline">
+      <option style="text-decoration-line: underline;" value="Underline">Underline</option>
+      <option style="text-decoration-line: line-through;" value="line-through">Line-Through</option>
+      <option style="text-decoration-line: overline;" value="overline">Overline</option>
+      <option style="text-decoration: none;" value="None">None</option>
+    </select>
+    <select onchange="changeTextTransform(this.value)" title="Text Case">
+      <option style="text-transform: uppercase;" value="Uppercase">Uppercase</option>
+      <option style="text-transform: lowercase;" value="Lowercase">Lowercase</option>
+      <option style="text-transform: capitalize;" value="Capitalize">Capitalize</option>
+      <option style="text-transform: none;" value="None">None</option>
+    </select>
+    <select onchange="changeFontSize(this.value)" title="Font Size">
+      <option value="">Font Size</option>
+      <option style="font-size: 12px;" value="12px">12px</option>
+      <option style="font-size: 14px;" value="14px">14px</option>
+      <option style="font-size: 16px;" value="16px">16px</option>
+      <option style="font-size: 18px;" value="18px">18px</option>
+      <option style="font-size: 20px;" value="20px">20px</option>
+    </select>
+    <select onchange="changeAlingment(this.value)" title="Align">
+      <option value="Left">Left</option>
+      <option style="text-align: center;" value="Center">Center</option>
+      <option style="text-align: right;" value="Right">Right</option>
+      <option style="text-align: justify;" value="Justify">Justify</option>
+    </select>
+    <select style="font-family:Algerian ;" onchange="changeFontFamily(this.value)" title="Font Family">
+      <option style="font-family:Algerian ;" value="">Font Family</option>
+      <option style="font-family:Arial ;" value="Arial">Arial</option>
+      <option style="font-family:Algerian ;" value="">Algerian</option>
+      <option style="font-family: Calibri;" value="Calibri">Calibri</option>
+      <option style="font-family:Arial black ;" value="Arial Black">Arial Black</option>
+      <option style="font-family:Broadway ;" value="Broadway">Broadway</option>
+      <option style="font-family:Courier New ;" value="Courier New">Courier New</option>
+      <option style="font-family:Georgia ;" value="Georgia">Georgia</option>
+      <option style="font-family:Times New Roman ;" value="Times New Roman">Times New Roman</option>
+      <option style="font-family:Verdana ;" value="Verdana">Verdana</option>
+    </select>    
+    <input type="color" id="FontColorPicker" value="#ff0000" title="Font Color">
+    <input type="color" id="BGColorPicker" value="#fff705" title="background">
+    <button onclick="clearSelection()" title="Un Select All">Unselect</button>
+    <button onclick="deleteCell()" title="Clear">Clear</button>
+    <button onclick="clearData()" title="Clear All">Clear All</button>
+    <button onclick="saveData()" title="Save Data"><i class ="fa fa-save"></i></button>
+    <button onclick="loadData()" title="Load Data"><i class ="fa fa-spinner"></i></button>
+    <button onclick="exportCSV()" title="Export CSV"><i class ="fa fa-file-text" arial-hidden="true"></i></button>
+    <button onclick="printToPDF()" title="Print"><i class ="fa fa-print"></i></button>
+  </div> 
+  <table id="spreadsheet">
+    <thead>
+      <tr>
+        <th style="z-index: 5;"></th>
+        <!-- Columns A to z -->
+        <script>
+          for (let i = 0; i < 58; i++) {
+            document.write(`<th style="text-align:center;">${String.fromCharCode(65 + i)}</th>`);
+          }
+        </script>
+      </tr>
+    </thead>
+    <tbody id="spreadsheet-body"></tbody>
+    
+  </table>
+  <script>
+    const noOfRow = 500;
+    const noOfCol = 58;
+
+    const tbody = document.getElementById('spreadsheet-body');
+    for (let i = 1; i <= noOfRow; i++) {
+      const row = document.createElement('tr');
+      row.innerHTML = `<th style="background-color:grey;text-align:center;font-weight:bold;">${i}</th>`;
+      for (let j = 0; j < noOfCol; j++) {
+        const cellId = `${String.fromCharCode(65 + j)}${i}`;
+        const td = document.createElement('td');
+        td.id = cellId;
+        td.contentEditable = true;
+        td.addEventListener('focus', () => activeCell = td);
+        td.addEventListener('keydown', (e) => handleButtonPressed(e, i, j));
+        td.addEventListener('blur', () => calculateFormula(td));
+        row.appendChild(td);
+      }
+      tbody.appendChild(row);
+    }
+
+
+    let activeCell = null;
+//////////multi select functionality/////////////////
+    let selectedCells = [];
+    let isMouseDown = false;
+
+    document.addEventListener('mousedown',(e)=>{
+
+      if (e.target.tagName === 'TD'){
+        clearSelection();
+        isMouseDown = true;
+        selectCell(e.target);
+      }
+    });
+    document.addEventListener('mouseover',(e)=>{
+      if(isMouseDown && e.target.tagName === 'TD'){
+        selectCell(e.target);
+      }
+    });
+    document.addEventListener('mouseup',()=>{
+      isMouseDown = false;
+    });
+    function selectCell(cell){
+      if(!selectedCells.includes(cell)){
+        cell.classList.add('selected');
+        selectedCells.push(cell);
+      }
+    }
+    function clearSelection(){
+      selectedCells.forEach(cell => 
+        cell.classList.remove('selected'));
+        selectedCells = [];
+    }
+    // let selecting = false;
+    ////////////////////////////////
+
+    function formatCell(style) {
+      if(selectedCells.length === 0 && activeCell){
+        selectedCells = [activeCell];
+      }
+      selectedCells.forEach(cell => cell.classList.toggle(style));
+    }
+    function changeTextTransform(transform) {
+      if(selectedCells.length === 0 && activeCell){
+        selectedCells = [activeCell];
+      }
+      selectedCells.forEach(cell => cell.style.textTransform = transform);
+    }
+
+    function changeDecoration(decoration) {
+      if(selectedCells.length === 0 && activeCell){
+        selectedCells = [activeCell];
+      }
+      selectedCells.forEach(cell => cell.style.textDecorationLine = decoration);
+    }
+
+    function changeFontSize(size) {
+      if(selectedCells.length === 0 && activeCell){
+        selectedCells = [activeCell];
+      }
+      selectedCells.forEach(cell => cell.style.fontSize = size);
+    }
+
+    function changeAlingment(align) {
+      if(selectedCells.length === 0 && activeCell){
+        selectedCells = [activeCell];
+      }
+      selectedCells.forEach(cell => cell.style.textAlign = align);
+    }
+    function changeFontFamily(font) {
+  if(selectedCells.length === 0 && activeCell){
+        selectedCells = [activeCell];
+      }
+      selectedCells.forEach(cell => cell.style.fontFamily = font);
+}
+
+
+    document.getElementById('FontColorPicker').addEventListener('input', function () {
+      (selectedCells.length ? selectedCells : [activeCell]).forEach(cell => {
+        if (cell) cell.style.color = this.value;
+      });
+    });
+
+    document.getElementById('BGColorPicker').addEventListener('input', function () {
+      (selectedCells.length ? selectedCells : [activeCell]).forEach(cell => {
+        if (cell) cell.style.background = this.value;
+      });
+    });
+
+    function deleteCell() {
+  if (!activeCell) {
+    alert("No cell is selected.");
+    return;
+  }
+  activeCell.innerHTML = "";
+}
+
+    function clearData() {
+      const rows = document.querySelectorAll('#spreadsheet tbody tr');
+      rows.forEach(row => {
+        const cells = row.querySelectorAll('td');
+        cells.forEach(cell => {
+          cell.innerHTML = '';
+          cell.style.background = '#ffffff';
+          cell.style.color = '#000000';
+        });
+      });
+    }
+
+    function saveData() {
+      const rows = document.querySelectorAll('#spreadsheet tbody tr');
+      const data = [];
+      rows.forEach(row => {
+        const rowData = [];
+        row.querySelectorAll('td').forEach(cell => {
+          rowData.push({
+            html: cell.innerHTML,
+            style: cell.className,
+            fontSize: cell.style.fontSize || '',
+            color: cell.style.color || '',
+            background: cell.style.background || '',
+            align: cell.style.align || '',
+            textDecoration: cell.style.textDecorationLine || '',
+            textTransform: cell.style.textTransform || '',
+            fontFamily: cell.style.fontFamily
+          });
+        });
+        data.push(rowData);
+      });
+      localStorage.setItem('spreadsheetData', JSON.stringify(data));
+      alert('Data saved');
+    }
+
+    function loadData() {
+      const data = JSON.parse(localStorage.getItem('spreadsheetData'));
+      if (!data) return;
+      const rows = document.querySelectorAll('#spreadsheet tbody tr');
+      data.forEach((rowData, i) => {
+        const cells = rows[i].querySelectorAll('td');
+        rowData.forEach((cellData, j) => {
+          const cell = cells[j];
+          cell.innerHTML = cellData.html;
+          cell.className = cellData.style;
+          cell.style.fontSize = cellData.fontSize;
+          cell.style.color = cellData.color;
+          cell.style.background = cellData.background;
+          cell.style.align = cellData.align;
+          cell.style.textDecorationLine = cellData.textDecorationLine;
+          cell.style.textTransform = cellData.textTransform;
+          cell.style.fontFamily = cellData.fontFamily;
+        });
+      });
+      alert('Data loaded');
+    }
+
+    function exportCSV() {
+      let csv = '';
+      const rows = document.querySelectorAll('#spreadsheet tbody tr');
+      rows.forEach(row => {
+        const cells = row.querySelectorAll('td');
+        const values = Array.from(cells).map(cell => `"${cell.innerText.replace(/"/g, '""')}"`);
+        csv += values.join(',') + '\n';
+      });
+      const blob = new Blob([csv], { type: 'text/csv' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'spreadsheet.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    function printToPDF() {
+  // Hide toolbar before printing
+  document.getElementById('toolbar').style.display = 'none';
+
+  // Delay to ensure toolbar is hidden before print dialog
+  setTimeout(() => {
+    window.print();
+    // Restore toolbar after printing
+    document.getElementById('toolbar').style.display = 'block';
+  }, 100);
+}
+
+
+    function handleButtonPressed(event, row, col) {
+      let nextCellId;
+      if (event.key === 'Enter' || event.key === 'ArrowDown') {
+        event.preventDefault();
+        if (row + 1 <= noOfRow) {
+          nextCellId = `${String.fromCharCode(65 + col)}${row + 1}`;
+        }
+      } else if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        if (row - 1 > 0) {
+          nextCellId = `${String.fromCharCode(65 + col)}${row - 1}`;
+        }
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        if (col - 1 >= 0) {
+          nextCellId = `${String.fromCharCode(65 + col - 1)}${row}`;
+        }
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        if (col + 1 < noOfCol) {
+          nextCellId = `${String.fromCharCode(65 + col + 1)}${row}`;
+        }
+      }
+      else if (event.key === 'Delete') {
+        event.preventDefault();
+        activeCell.innerHTML = '';
+      }
+      if (nextCellId) {
+        const nextCell = document.getElementById(nextCellId);
+      //  nextCell.innerHTML = nextCellId;
+        if (nextCell) nextCell.focus();
+      }
+    }
+
+    function getCellValue(ref) {
+      const cell = document.getElementById(ref);
+      return cell ? parseFloat(cell.innerText) || 0 : 0;
+    }
+
+    function calculateFormula(cell) {
+      const content = cell.innerText.trim();
+      if (content.startsWith('=')) {
+        try {
+          let formula = content.slice(1).toUpperCase();
+          formula = formula.replace(/SUM\(([^)]+)\)/gi, (_, range) => {
+            const [start, end] = range.split(":");
+            const cells = getCellRange(start, end);
+            return cells.map(getCellValue).reduce((a, b) => a + b, 0);
+          });
+          formula = formula.replace(/[A-Z]+[0-9]+/g, ref => getCellValue(ref));
+          const result = eval(formula);
+          cell.innerText = result;
+        } catch (e) {
+          cell.innerText = '#ERROR';
+          cell.style.color = '#ffffff';
+          cell.style.background = '#ff0000';
+        }
+      }
+    }
+
+    function getCellRange(start, end) {
+      const colStart = start.match(/[A-Z]+/)[0];
+      const rowStart = parseInt(start.match(/[0-9]+/)[0]);
+      const colEnd = end.match(/[A-Z]+/)[0];
+      const rowEnd = parseInt(end.match(/[0-9]+/)[0]);
+
+      const startColIndex = colStart.charCodeAt(0);
+      const endColIndex = colEnd.charCodeAt(0);
+
+      const cells = [];
+      for (let col = startColIndex; col <= endColIndex; col++) {
+        for (let row = rowStart; row <= rowEnd; row++) {
+          cells.push(String.fromCharCode(col) + row);
+        }
+      }
+      return cells;
+    }
+
+  </script>
+  <script type="text/javascript" src="fontawesome/js/all.js"></script>
+</body>
+</html>
